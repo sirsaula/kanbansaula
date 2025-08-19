@@ -35,7 +35,7 @@ A modern, responsive Kanban board built with React, TypeScript, Vite, and Tailwi
 ### Quick Start
 ```bash
 # Clone or navigate to project directory
-cd kanban-react
+cd kanbansaula
 
 # Install dependencies
 yarn install
