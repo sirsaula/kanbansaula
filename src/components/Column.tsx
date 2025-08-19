@@ -1,5 +1,5 @@
-import React from 'react';
-import type{ Column as ColumnType, Task } from '../types/kanban';
+import React, { useRef } from 'react';
+import type { Column as ColumnType, Task } from '../types/kanban';
 import { Task as TaskComponent } from './Task';
 import { useKanban } from '../contexts/KanbanContext';
 
@@ -10,71 +10,102 @@ interface ColumnProps {
 
 export function Column({ column, tasks }: ColumnProps) {
   const { dispatch } = useKanban();
+  const listRef = useRef<HTMLDivElement>(null);
 
   const handleDragOver = (e: React.DragEvent) => {
+    // Allow dropping
     e.preventDefault();
-    e.currentTarget.classList.add('bg-gray-50');
-  };
-
-  const handleDragLeave = (e: React.DragEvent) => {
-    e.currentTarget.classList.remove('bg-gray-50');
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    e.currentTarget.classList.remove('bg-gray-50');
-    
+
     const taskId = e.dataTransfer.getData('text/plain');
+    if (!taskId) return;
+
     const fromColumnId = e.dataTransfer.getData('column-id');
-    
-    if (taskId && fromColumnId !== column.id) {
+    const toColumnId = column.id;
+
+    // If dropping into a different column
+    if (fromColumnId && fromColumnId !== toColumnId) {
       dispatch({
         type: 'MOVE_TASK',
-        payload: {
-          taskId,
-          fromColumnId,
-          toColumnId: column.id
-        }
+        payload: { taskId, fromColumnId, toColumnId }
+      });
+      return;
+    }
+
+    // Reordering within the same column
+    if (fromColumnId === toColumnId) {
+      const container = listRef.current;
+      if (!container) return;
+
+      const toIndex = getDropIndex(container, e.clientY);
+      dispatch({
+        type: 'REORDER_TASKS_IN_COLUMN',
+        payload: { columnId: toColumnId, taskId, toIndex }
       });
     }
   };
 
-  const handleDragStart = (e: React.DragEvent, taskId: string, columnId: string) => {
+  const onTaskDragStart = (e: React.DragEvent, taskId: string) => {
     e.dataTransfer.setData('text/plain', taskId);
-    e.dataTransfer.setData('column-id', columnId);
+    e.dataTransfer.setData('column-id', column.id);
     e.dataTransfer.effectAllowed = 'move';
   };
 
+
+  function getDropIndex(container: HTMLElement, clientY: number) {
+    const items = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-task-id]')
+    );
+    if (items.length === 0) return 0;
+
+    // Default to end of list
+    let idx = items.length;
+
+    for (let i = 0; i < items.length; i++) {
+      const rect = items[i].getBoundingClientRect();
+      const mid = rect.top + rect.height / 2;
+      if (clientY < mid) {
+        idx = i;
+        break;
+      }
+    }
+    return idx;
+  }
+
   return (
-    <div className="flex-1 min-w-0">
-      <div className="bg-gray-100 rounded-lg p-4 h-full">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className={`text-lg font-semibold text-white px-3 py-1 rounded-full ${column.color}`}>
-            {column.title}
-          </h2>
-          <span className="bg-gray-200 text-gray-700 px-2 py-1 rounded-full text-sm font-medium">
-            {tasks.length}
-          </span>
+    <div className="rounded-xl bg-white shadow-sm ring-1 ring-gray-200">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+        <div className="flex items-center gap-2">
+          <span className={`inline-block h-2.5 w-2.5 rounded-full ${column.color}`} />
+          <h3 className="font-medium text-gray-800">{column.title}</h3>
+          <span className="ml-2 text-xs text-gray-500">{tasks.length}</span>
         </div>
-        
-        <div
-          className="min-h-[400px] transition-colors duration-200"
-          onDragOver={handleDragOver}
-          onDragLeave={handleDragLeave}
-          onDrop={handleDrop}
-        >
+      </div>
+
+      <div
+        className="p-3 min-h-[160px]"
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
+        <div ref={listRef} className="space-y-3">
           {tasks.map((task, index) => (
             <div
               key={task.id}
-              onDragStart={(e) => handleDragStart(e, task.id, task.columnId)}
+              data-task-id={task.id}
+              draggable
+              onDragStart={(e) => onTaskDragStart(e, task.id)}
+              className="cursor-move"
             >
               <TaskComponent task={task} index={index} />
             </div>
           ))}
-          
+
           {tasks.length === 0 && (
-            <div className="text-center text-gray-500 py-8">
-              <p className="text-sm">No tasks yet</p>
+            <div className="py-8 text-center text-sm text-gray-500">
+              No tasks yet
             </div>
           )}
         </div>

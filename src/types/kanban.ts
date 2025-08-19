@@ -24,4 +24,5 @@ export type KanbanAction =
   | { type: 'UPDATE_TASK'; payload: { id: string; updates: Partial<Omit<Task, 'id' | 'createdAt' | 'updatedAt'>> } }
   | { type: 'DELETE_TASK'; payload: { id: string } }
   | { type: 'MOVE_TASK'; payload: { taskId: string; fromColumnId: string; toColumnId: string } }
+  | { type: 'REORDER_TASKS_IN_COLUMN'; payload: { columnId: string; taskId: string; toIndex: number } }
   | { type: 'ADD_HISTORY'; payload: string };
